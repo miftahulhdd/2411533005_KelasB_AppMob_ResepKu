@@ -11,7 +11,7 @@ class Recipe {
   final String image; // URL foto resep
   final List<String> ingredients;
   final List<String> instructions;
-  
+
   const Recipe({
     required this.id,
     required this.name,
@@ -49,5 +49,24 @@ class Recipe {
         json['instructions'] as List? ?? const [],
       ),
     );
+  }
+
+  /// Kebalikan fromJson: objek menjadi Map yang dapat di-jsonEncode.
+  /// Dipakai untuk menyimpan seluruh resep di database (Modul 9).
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'cuisine': cuisine,
+      'difficulty': difficulty,
+      'prepTimeMinutes': prepTimeMinutes,
+      'cookTimeMinutes': cookTimeMinutes,
+      'servings': servings,
+      'caloriesPerServing': caloriesPerServing,
+      'rating': rating,
+      'image': image,
+      'ingredients': ingredients,
+      'instructions': instructions,
+    };
   }
 }
