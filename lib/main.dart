@@ -1,17 +1,25 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:resepku/data/favorite_database.dart';
-import 'package:resepku/pages/home_page.dart';
+import 'package:resepku/data/firestore_favorite_store.dart';
+import 'package:resepku/firebase_options.dart';
+import 'package:resepku/pages/auth_gate.dart';
 import 'package:resepku/providers/favorite_provider.dart';
 import 'package:resepku/providers/settings_provider.dart';
+import 'package:resepku/services/auth_service.dart';
 import 'package:resepku/services/recipe_service.dart';
 import 'package:resepku/widgets/identity_footer.dart';
 
 Future<void> main() async {
   // Wajib sebelum memakai plugin di dalam main
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Menghubungkan aplikasi dengan project Firebase (firebase_options.dart)
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
   final settings = SettingsProvider();
-  final favorites = FavoriteProvider(FavoriteDatabase());
+  // Latihan 3: favorit disimpan per akun di Cloud Firestore
+  final favorites = FavoriteProvider(FirestoreFavoriteStore());
   await Future.wait([settings.load(), favorites.load()]);
 
   runApp(
@@ -19,6 +27,7 @@ Future<void> main() async {
       providers: [
         ChangeNotifierProvider.value(value: settings),
         ChangeNotifierProvider.value(value: favorites),
+        Provider<AuthService>(create: (context) => FirebaseAuthService()),
         // Provider biasa: RecipeService tidak berubah, jadi tidak perlu notifyListeners
         Provider(
           create: (context) => RecipeService(),
@@ -53,7 +62,7 @@ class ResepKuApp extends StatelessWidget {
       themeMode: themeMode,
       builder: (context, child) =>
           IdentityFooter(child: child!), // footer NIM & nama (Modul 6)
-      home: const HomePage(),
+      home: const AuthGate(), // login dulu, baru HomePage
     );
   }
 }

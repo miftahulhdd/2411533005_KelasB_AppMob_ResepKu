@@ -1,10 +1,10 @@
-
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:resepku/models/recipe.dart';
 import 'package:resepku/providers/favorite_provider.dart';
 import 'package:resepku/services/recipe_service.dart';
+import 'package:resepku/widgets/recipe_hero.dart';
 
 class DetailPage extends StatefulWidget {
   const DetailPage({super.key, required this.recipe});
@@ -15,13 +15,47 @@ class DetailPage extends StatefulWidget {
   State<DetailPage> createState() => _DetailPageState();
 }
 
-class _DetailPageState extends State<DetailPage> {
+class _DetailPageState extends State<DetailPage>
+    with SingleTickerProviderStateMixin {
   late int _servings;
+
+  // Latihan 2: animasi hati yang "meletup" saat foto diketuk dua kali
+  late final AnimationController _heartController;
+  late final Animation<double> _heartScale;
 
   @override
   void initState() {
     super.initState();
     _servings = widget.recipe.servings;
+
+    _heartController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 700),
+    );
+    _heartScale = Tween<double>(begin: 0, end: 1.2).animate(
+      CurvedAnimation(
+        parent: _heartController,
+        curve: Curves.elasticOut,
+        reverseCurve: Curves.easeIn, // mengecil dengan halus
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _heartController.dispose(); // wajib, agar Ticker tidak bocor
+    super.dispose();
+  }
+
+  /// Ketuk dua kali: hanya MENAMBAHKAN favorit (tidak menghapus).
+  Future<void> _onDoubleTap() async {
+    final favorites = context.read<FavoriteProvider>();
+    if (!favorites.isFavorite(widget.recipe)) {
+      favorites.toggle(widget.recipe);
+    }
+
+    await _heartController.forward(from: 0);
+    if (mounted) await _heartController.reverse();
   }
 
   void _addServing() {
@@ -37,8 +71,7 @@ class _DetailPageState extends State<DetailPage> {
   Future<void> _editName() async {
     final newName = await showDialog<String>(
       context: context,
-      builder: (context) =>
-          _EditNameDialog(initialName: widget.recipe.name),
+      builder: (context) => _EditNameDialog(initialName: widget.recipe.name),
     );
 
     if (newName == null || newName.isEmpty || !mounted) return;
@@ -64,9 +97,8 @@ class _DetailPageState extends State<DetailPage> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal mengubah: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Gagal mengubah: $e')));
     }
   }
 
@@ -106,24 +138,18 @@ class _DetailPageState extends State<DetailPage> {
 
       if (isDeleted) {
         messenger.showSnackBar(
-          SnackBar(
-            content: Text('"$name" dihapus (simulasi dummyjson).'),
-          ),
+          SnackBar(content: Text('"$name" dihapus (simulasi dummyjson).')),
         );
         navigator.pop();
       } else {
         messenger.showSnackBar(
-          const SnackBar(
-            content: Text('Server tidak menghapus resep.'),
-          ),
+          const SnackBar(content: Text('Server tidak menghapus resep.')),
         );
       }
     } catch (e) {
       if (!mounted) return;
 
-      messenger.showSnackBar(
-        SnackBar(content: Text('Gagal menghapus: $e')),
-      );
+      messenger.showSnackBar(SnackBar(content: Text('Gagal menghapus: $e')));
     }
   }
 
@@ -131,8 +157,7 @@ class _DetailPageState extends State<DetailPage> {
   Widget build(BuildContext context) {
     final recipe = widget.recipe;
     final totalCalories = recipe.caloriesPerServing * _servings;
-    final isFavorite =
-        context.watch<FavoriteProvider>().isFavorite(recipe);
+    final isFavorite = context.watch<FavoriteProvider>().isFavorite(recipe);
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -146,9 +171,7 @@ class _DetailPageState extends State<DetailPage> {
             foregroundColor: colorScheme.onPrimary,
             actions: [
               IconButton(
-                icon: Icon(
-                  isFavorite ? Icons.favorite : Icons.favorite_border,
-                ),
+                icon: Icon(isFavorite ? Icons.favorite : Icons.favorite_border),
                 onPressed: () =>
                     context.read<FavoriteProvider>().toggle(recipe),
               ),
@@ -159,50 +182,69 @@ class _DetailPageState extends State<DetailPage> {
                   if (value == 'delete') _deleteRecipe();
                 },
                 itemBuilder: (context) => const [
-                  PopupMenuItem(
-                    value: 'edit',
-                    child: Text('Ubah nama'),
-                  ),
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: Text('Hapus'),
-                  ),
+                  PopupMenuItem(value: 'edit', child: Text('Ubah nama')),
+                  PopupMenuItem(value: 'delete', child: Text('Hapus')),
                 ],
               ),
             ],
             flexibleSpace: FlexibleSpaceBar(
-              title: Text(recipe.name),
-              background: Stack(
-                fit: StackFit.expand,
-                children: [
-                  CachedNetworkImage(
-                    imageUrl: recipe.image,
-                    fit: BoxFit.cover,
-                    placeholder: (context, url) => ColoredBox(
-                      color: colorScheme.surfaceContainerHighest,
-                      child: const Center(
-                        child: Icon(Icons.restaurant_menu),
+              title: Text(
+                recipe.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              // Latihan 2: GestureDetector + Stack membungkus RecipeHero
+              background: GestureDetector(
+                onDoubleTap: _onDoubleTap,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    RecipeHero(
+                      recipeId: recipe.id, // tag sama dengan di daftar dan grid
+                      child: CachedNetworkImage(
+                        imageUrl: recipe.image,
+                        fit: BoxFit.cover,
+                        placeholder: (context, url) => ColoredBox(
+                          color: colorScheme.surfaceContainerHighest,
+                          child: const Center(
+                            child: Icon(Icons.restaurant_menu),
+                          ),
+                        ),
+                        errorWidget: (context, url, error) => Image.asset(
+                          'assets/images/placeholder.png',
+                          fit: BoxFit.cover,
+                        ),
                       ),
                     ),
-                    errorWidget: (context, url, error) => Image.asset(
-                      'assets/images/placeholder.png',
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.black54,
-                          Colors.transparent,
-                          Colors.black54,
-                        ],
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.black54,
+                            Colors.transparent,
+                            Colors.black54,
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                    // Hati putih besar yang "meletup" di tengah foto
+                    Center(
+                      child: ScaleTransition(
+                        scale: _heartScale,
+                        child: const Icon(
+                          Icons.favorite,
+                          size: 96,
+                          color: Colors.white,
+                          shadows: [
+                            Shadow(blurRadius: 12, color: Colors.black45),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -225,20 +267,14 @@ class _DetailPageState extends State<DetailPage> {
                       padding: const EdgeInsets.all(12),
                       child: Row(
                         children: [
-                          Text(
-                            'Porsi',
-                            style: textTheme.titleMedium,
-                          ),
+                          Text('Porsi', style: textTheme.titleMedium),
                           const Spacer(),
                           IconButton.filledTonal(
-                            onPressed:
-                                _servings > 1 ? _removeServing : null,
+                            onPressed: _servings > 1 ? _removeServing : null,
                             icon: const Icon(Icons.remove),
                           ),
                           Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
                             child: Text(
                               '$_servings',
                               style: textTheme.titleLarge,
@@ -258,10 +294,7 @@ class _DetailPageState extends State<DetailPage> {
                     style: textTheme.titleMedium,
                   ),
                   const SizedBox(height: 24),
-                  Text(
-                    'Bahan',
-                    style: textTheme.titleLarge,
-                  ),
+                  Text('Bahan', style: textTheme.titleLarge),
                 ],
               ),
             ),
@@ -284,10 +317,7 @@ class _DetailPageState extends State<DetailPage> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
-                child: Text(
-                  'Langkah',
-                  style: textTheme.titleLarge,
-                ),
+                child: Text('Langkah', style: textTheme.titleLarge),
               ),
             ),
 
@@ -296,18 +326,13 @@ class _DetailPageState extends State<DetailPage> {
             itemCount: recipe.instructions.length,
             itemBuilder: (context, index) => ListTile(
               dense: true,
-              leading: CircleAvatar(
-                radius: 12,
-                child: Text('${index + 1}'),
-              ),
+              leading: CircleAvatar(radius: 12, child: Text('${index + 1}')),
               title: Text(recipe.instructions[index]),
             ),
           ),
 
           // Ruang di bawah langkah terakhir
-          const SliverToBoxAdapter(
-            child: SizedBox(height: 24),
-          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 24)),
         ],
       ),
     );
@@ -330,9 +355,7 @@ class _EditNameDialogState extends State<_EditNameDialog> {
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(
-      text: widget.initialName,
-    );
+    _controller = TextEditingController(text: widget.initialName);
   }
 
   @override
@@ -348,9 +371,7 @@ class _EditNameDialogState extends State<_EditNameDialog> {
       content: TextField(
         controller: _controller,
         autofocus: true,
-        decoration: const InputDecoration(
-          labelText: 'Nama resep',
-        ),
+        decoration: const InputDecoration(labelText: 'Nama resep'),
       ),
       actions: [
         TextButton(
@@ -358,10 +379,7 @@ class _EditNameDialogState extends State<_EditNameDialog> {
           child: const Text('Batal'),
         ),
         FilledButton(
-          onPressed: () => Navigator.pop(
-            context,
-            _controller.text.trim(),
-          ),
+          onPressed: () => Navigator.pop(context, _controller.text.trim()),
           child: const Text('Simpan'),
         ),
       ],

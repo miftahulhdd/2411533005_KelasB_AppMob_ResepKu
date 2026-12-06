@@ -76,8 +76,9 @@ class _AddRecipePageState extends State<AddRecipePage> {
               keyboardType: TextInputType.number,
               validator: (value) {
                 final minutes = int.tryParse(value ?? '');
-                if (minutes == null || minutes <= 0)
+                if (minutes == null || minutes <= 0) {
                   return 'Isi dengan angka lebih dari 0';
+                }
                 return null;
               },
             ),
